@@ -1,22 +1,22 @@
+
 name: CI/CD Pipeline with SonarQube
 
 on:
   push:
     branches:
       - train-ticket-clean
+  workflow_dispatch:
 
 jobs:
-
   build:
-
     runs-on: ubuntu-latest
 
     steps:
-
-      # 1. Checkout Source Code
+      # 1. Checkout source code
       - name: Checkout Source
         uses: actions/checkout@v4
-
+        with:
+          fetch-depth: 0
 
       # 2. Setup Java 17
       - name: Setup Java 17
@@ -26,34 +26,34 @@ jobs:
           java-version: '17'
           cache: maven
 
+      # 3. Build and test
+      - name: Build
+        run: mvn -B clean verify
 
-      # 3. Validate
-      - name: Validate
-        run: mvn validate
+      # 4. Check SonarQube URL
+      - name: Validate SonarQube Configuration
+        env:
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        run: |
+          if [[ -z "$SONAR_HOST_URL" ]]; then
+            echo "ERROR: SONAR_HOST_URL is empty"
+            exit 1
+          fi
 
+          if [[ ! "$SONAR_HOST_URL" =~ ^https?:// ]]; then
+            echo "ERROR: SONAR_HOST_URL must start with http:// or https://"
+            exit 1
+          fi
 
-      # 4. Compile
-      - name: Compile
-        run: mvn compile
+          echo "SonarQube URL configuration is valid"
 
-
-      # 5. Test
-      - name: Test
-        run: mvn test
-
-
-      # 6. Package
-      - name: Package
-        run: mvn package
-
-
-      # 7. SonarQube Scan
+      # 5. SonarQube Analysis
       - name: SonarQube Scan
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
         run: |
-          mvn org.sonarsource.scanner.maven:sonar-maven-plugin:5.7.0.6970:sonar \
+          mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.7.0.6970:sonar \
             -Dsonar.projectKey=train \
             -Dsonar.projectName=TrainBook \
             -Dsonar.host.url="$SONAR_HOST_URL" \
